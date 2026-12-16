@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>나라장터 투찰알림</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="나라장터 용역 입찰공고를 방문할 때마다 실시간으로 불러와 모바일팩토리가 지원 가능한 SI 사업을 골라 보여주는 사이트">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#ecebf3);--soft:light-dark(#5b5f6b,#a3a6b8);
+  --line:light-dark(#e3e4ea,#262838);--card:light-dark(#ffffff,#141626);--chip:light-dark(#f1f2f6,#1e2133);
+  --blue:#1d2bd8;--blue2:light-dark(#1d2bd8,#7c86ff);--band:light-dark(#1d2bd8,#151a6e);
+  --ok:light-dark(#0b7a43,#4fd18b);--warn:light-dark(#b45309,#f5a524);--hot:light-dark(#c8102e,#ff6b7f)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+:focus-visible{outline:3px solid var(--blue2);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+
+header{background:var(--band);color:#fff;padding:36px 0 30px}
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between}
+h1{font:700 clamp(32px,5vw,50px)/1.05 "Noto Serif KR",serif;margin:0;letter-spacing:-.01em}
+.sub{margin:10px 0 0;opacity:.85;font-size:15px}
+#refresh{background:#fff;color:#1d2bd8;border:0;border-radius:999px;padding:10px 20px;min-height:44px;font-weight:700;cursor:pointer}
+#refresh:disabled{opacity:.6;cursor:wait}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:28px}
+.stat{background:rgba(255,255,255,.1);border-radius:14px;padding:14px 16px}
+.stat b{display:block;font:700 clamp(28px,4vw,40px)/1.1 "Noto Serif KR",serif}
+.stat span{font-size:14px;opacity:.85}
+@media(max-width:700px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.bar{background:var(--bg);border-bottom:1px solid var(--line)}
+@media(min-width:900px){.bar{position:sticky;top:0;z-index:5}}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 0}
+.tabs{display:flex;background:var(--chip);border-radius:999px;padding:4px}
+.tabs button{border:0;background:none;border-radius:999px;padding:8px 14px;min-height:40px;cursor:pointer;color:var(--soft);font-weight:500}
+.tabs button[aria-pressed=true]{background:var(--blue);color:#fff}
+.ctl input[type=search]{flex:1 1 200px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 12px;min-height:44px}
+.ctl select{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 10px;min-height:44px}
+.ctl label{display:flex;gap:6px;align-items:center;font-size:15px;color:var(--soft);min-height:44px;cursor:pointer}
+.ctl input[type=checkbox]{width:18px;height:18px;accent-color:var(--blue)}
+
+main{padding:18px 0 40px}
+.meta{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;color:var(--soft);font-size:14px;margin-bottom:10px}
+.meta button{background:none;border:1px solid var(--line);border-radius:8px;padding:6px 12px;min-height:36px;cursor:pointer;color:var(--soft)}
+#list{display:grid;gap:10px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 20px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.row.fav{border-color:var(--blue2)}
+.row.past{opacity:.55}
+.ttl{font-weight:700;font-size:17px;line-height:1.4;text-decoration:none}
+.ttl:hover{text-decoration:underline;color:var(--blue2)}
+.org{color:var(--soft);font-size:14px;margin-top:2px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tag{font-size:13px;background:var(--chip);border-radius:6px;padding:2px 8px;color:var(--soft)}
+.g{font-size:13px;font-weight:700;border-radius:6px;padding:2px 8px;color:#fff}
+.g.적합{background:var(--ok)}.g.검토{background:var(--warn)}.g.기타{background:#6b7280}
+.new{font-size:12px;font-weight:700;color:var(--hot);margin-right:6px}
+.side{text-align:right;display:grid;gap:2px;align-content:start}
+.amt{font:700 20px/1.2 "Noto Serif KR",serif}
+.dd{font-weight:700;font-size:15px}
+.dd.hot{color:var(--hot)}.dd.soon{color:var(--warn)}
+.small{font-size:13px;color:var(--soft)}
+.acts{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}
+.acts button{border:1px solid var(--line);background:none;border-radius:8px;min-width:44px;min-height:36px;cursor:pointer;color:var(--soft);font-size:14px}
+.acts button[aria-pressed=true]{color:var(--blue2);border-color:var(--blue2)}
+@media(max-width:640px){.row{grid-template-columns:minmax(0,1fr)}.side{text-align:left;grid-template-columns:auto auto;justify-content:space-between;align-items:end}.acts{justify-content:flex-start}}
+.empty,.err{padding:40px 20px;text-align:center;color:var(--soft);border:1px dashed var(--line);border-radius:14px}
+.err{color:var(--hot);text-align:left;white-space:pre-wrap}
+.load{height:4px;background:var(--chip);border-radius:4px;overflow:hidden;margin-bottom:12px}
+.load i{display:block;height:100%;width:30%;background:var(--blue);animation:mv 1.1s infinite ease-in-out}
+@keyframes mv{from{transform:translateX(-100%)}to{transform:translateX(340%)}}
+@media(prefers-reduced-motion:reduce){.load i{animation:none;width:100%}}
+footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--soft);font-size:14px}
+footer details{margin-top:8px}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>나라장터 투찰알림</h1>
+        <p class="sub" id="sub">나라장터 용역 공고를 불러오는 중입니다…</p>
+      </div>
+      <button id="refresh" type="button">지금 새로고침</button>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="sFit">–</b><span>지원 적합 공고</span></div>
+      <div class="stat"><b id="sNew">–</b><span>지난 방문 이후 새 공고</span></div>
+      <div class="stat"><b id="sSoon">–</b><span>3일 안에 마감 (적합·검토)</span></div>
+      <div class="stat"><b id="sAll">–</b><span>조회한 용역 공고 전체</span></div>
+    </div>
+  </div>
+</header>
+
+<div class="bar">
+  <div class="wrap ctl">
+    <div class="tabs" role="group" aria-label="적합도">
+      <button type="button" data-g="적합" aria-pressed="true">적합</button>
+      <button type="button" data-g="검토" aria-pressed="false">적합+검토</button>
+      <button type="button" data-g="전체" aria-pressed="false">전체</button>
+      <button type="button" data-g="관심" aria-pressed="false">★ 관심</button>
+    </div>
+    <input id="q" type="search" placeholder="공고명·기관 검색 (예: 홈페이지, 앱, 교육청)" aria-label="검색">
+    <select id="days" aria-label="조회 기간">
+      <option value="1">최근 1일 공고</option>
+      <option value="3">최근 3일 공고</option>
+      <option value="7" selected>최근 7일 공고</option>
+    </select>
+    <select id="amt" aria-label="예산">
+      <option value="">예산 전체</option>
+      <option value="0-1">1억 미만</option>
+      <option value="1-5">1억~5억</option>
+      <option value="5-20">5억~20억</option>
+      <option value="20-">20억 이상</option>
+    </select>
+    <select id="sort" aria-label="정렬">
+      <option value="close">마감 임박순</option>
+      <option value="fit">적합도순</option>
+      <option value="posted">최신 공고순</option>
+      <option value="amt">예산 큰 순</option>
+    </select>
+    <label><input id="past" type="checkbox"> 마감 지난 공고 보기</label>
+    <label><input id="hid" type="checkbox"> 제외한 공고 보기</label>
+  </div>
+</div>
+
+<main class="wrap">
+  <div class="meta"><span id="count"></span><button id="copy" type="button">보이는 목록 복사 (시트에 붙여넣기용)</button></div>
+  <div id="loading" class="load" hidden><i></i></div>
+  <div id="list"></div>
+</main>
+
+<footer>
+  <div class="wrap">
+    데이터: 조달청 나라장터 입찰공고정보서비스(공공데이터포털), 용역 공고만 조회. 접속하거나 새로고침할 때마다 새로 불러옵니다.
+    적합도는 회사소개서(2025-01)의 역량을 기준으로 공고명 키워드를 점수화한 것으로, 업종·지역 제한과 자격 요건은 공고 원문에서 꼭 확인하세요.
+    <details><summary>적합도 기준 보기</summary>
+      <p><b>적합</b>: 웹·모바일·앱·플랫폼·정보시스템·홈페이지·AI·출입통제·이러닝 등 핵심 키워드가 있고 점수 4점 이상. <b>검토</b>: 구축·고도화·유지보수 등 일반 개발 키워드 위주. 공사·청소·감리·연구용역·행사 등 비개발 용역은 감점, 30억 초과는 컨소시엄 검토로 감점, 3천만원 미만은 소액으로 감점합니다.</p>
+    </details>
+  </div>
+</footer>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+const state = {
+  items: [], g: store.get("g2b.g", "적합"),
+  fav: new Set(store.get("g2b.fav", [])), hide: new Set(store.get("g2b.hide", [])),
+  seen: new Set(store.get("g2b.seen", [])), firstVisit: store.get("g2b.seen", null) === null
+};
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const kst = s => {
+  if (!s) return null;
+  const m = String(s).match(/(\d{4})[-/.]?(\d{2})[-/.]?(\d{2})\s*(\d{2})?:?(\d{2})?/);
+  if (!m) return null;
+  return new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4] || "00"}:${m[5] || "00"}:00+09:00`);
+};
+const fmtD = d => d ? `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}` : "-";
+const won = n => !n ? "금액 미기재" : n >= 1e8 ? `${(n / 1e8).toFixed(n >= 1e9 ? 1 : 2).replace(/\.?0+$/, "")}억원` : `${Math.round(n / 1e4).toLocaleString()}만원`;
+const rank = { "적합": 0, "검토": 1, "기타": 2 };
+
+for (const [id, key] of [["days", "g2b.days"], ["amt", "g2b.amt"], ["sort", "g2b.sort"]]) {
+  const v = store.get(key, null); if (v !== null) $("#" + id).value = v;
+}
+function setTab(g) {
+  state.g = g; store.set("g2b.g", g);
+  document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.g === g)));
+  render();
+}
+
+// ── 설정(빌드 때 settings.json과 인증키가 들어감) ──
+const CFG = __CONFIG__;
+const ROWS = 999, MAX_PAGES = 12;
+let workingUrl = null;
+
+const ymdhm = d => { const k = new Date(d.getTime() + 9 * 3600e3), p = n => String(n).padStart(2, "0");
+  return `${k.getUTCFullYear()}${p(k.getUTCMonth() + 1)}${p(k.getUTCDate())}${p(k.getUTCHours())}${p(k.getUTCMinutes())}`; };
+const num = v => { const n = Number(String(v ?? "").replace(/[^0-9.]/g, "")); return Number.isFinite(n) && n > 0 ? n : 0; };
+const hits = (t, list) => { t = ` ${t} `; return (list || []).filter(k => t.includes(k)); };
+
+function score(it) {
+  const strong = hits(it.name, CFG["핵심키워드_3점"]);
+  const medium = hits(it.name, CFG["일반키워드_1점"]).filter(k => !strong.some(s => s.includes(k)));
+  const excluded = hits(it.name, CFG["제외키워드_감점6"]);
+  let points = strong.length * 3 + Math.min(medium.length, 3);
+  const notes = [];
+  if (it.budget && it.budget > CFG["대형사업_기준원"]) { points -= 2; notes.push(`${won(CFG["대형사업_기준원"])} 초과 (컨소시엄 검토)`); }
+  else if (it.budget && it.budget < CFG["소액사업_기준원"]) { points -= 1; notes.push(`${won(CFG["소액사업_기준원"])} 미만 소액`); }
+  if (excluded.length) points -= 6;
+  const grade = points >= CFG["적합_최소점수"] && strong.length ? "적합" : points >= CFG["검토_최소점수"] ? "검토" : "기타";
+  return { grade, points, keywords: [...strong, ...medium], excluded, notes };
+}
+
+function normalize(r) {
+  const budget = num(r.asignBdgtAmt) || num(r.presmptPrce);
+  let url = String(r.bidNtceDtlUrl || r.bidNtceUrl || "").replace(/^http:\/\//, "https://");
+  if (!/^https:\/\//.test(url)) url = "";
+  const it = {
+    id: `${r.bidNtceNo}-${r.bidNtceOrd || "00"}`, no: r.bidNtceNo, ord: r.bidNtceOrd || "00",
+    name: r.bidNtceNm || "", org: r.ntceInsttNm || "", demand: r.dminsttNm || "",
+    postedAt: r.bidNtceDt || "", closeAt: r.bidClseDt || "", budget,
+    kind: r.ntceKindNm || "", method: r.cntrctCnclsMthdNm || "", url
+  };
+  return { ...it, fit: score(it), close: kst(it.closeAt), posted: kst(it.postedAt) };
+}
+
+async function callApi(base, params) {
+  const key = /%[0-9A-Fa-f]{2}/.test(CFG.key) ? CFG.key : encodeURIComponent(CFG.key);
+  const res = await fetch(`${base}?serviceKey=${key}&${new URLSearchParams({ ...params, type: "json" })}`);
+  const text = await res.text();
+  let data = null;
+  try { data = JSON.parse(text); } catch {}
+  const errHdr = data?.OpenAPI_ServiceResponse?.cmmMsgHeader;
+  if (errHdr || !data) {
+    const msg = errHdr ? `${errHdr.returnAuthMsg || errHdr.errMsg} (코드 ${errHdr.returnReasonCode})`
+      : (text.match(/<returnAuthMsg>([^<]*)/) || text.match(/<resultMsg>([^<]*)/) || [])[1] || `HTTP ${res.status}`;
+    throw new Error(msg);
+  }
+  const r = data.response || data;
+  if (r.header?.resultCode && r.header.resultCode !== "00") throw new Error(`${r.header.resultMsg} (코드 ${r.header.resultCode})`);
+  let items = r.body?.items || [];
+  if (!Array.isArray(items)) items = items.item ? [].concat(items.item) : [];
+  return { items, total: Number(r.body?.totalCount) || items.length };
+}
+
+async function fetchBids(days) {
+  const end = new Date(), start = new Date(end.getTime() - days * 864e5);
+  const base = { inqryDiv: "1", inqryBgnDt: ymdhm(start), inqryEndDt: ymdhm(end), numOfRows: String(ROWS) };
+  let first = null, url = null; const tried = [];
+  for (const u of workingUrl ? [workingUrl] : CFG["서버주소후보"]) {
+    try { first = await callApi(u, { ...base, pageNo: "1" }); url = u; break; }
+    catch (e) { tried.push(`${u.split("/").slice(-2).join("/")}: ${e.message}`); }
+  }
+  if (!url) throw new Error(tried.join("\n"));
+  workingUrl = url;
+  const pages = Math.min(MAX_PAGES, Math.ceil(first.total / ROWS));
+  const rest = await Promise.all(Array.from({ length: Math.max(0, pages - 1) },
+    (_, i) => callApi(url, { ...base, pageNo: String(i + 2) }).then(r => r.items).catch(() => [])));
+  const byNo = new Map();
+  for (const r of first.items.concat(...rest)) {
+    if (!r?.bidNtceNo) continue;
+    const p = byNo.get(r.bidNtceNo);
+    if (!p || String(r.bidNtceOrd) > String(p.bidNtceOrd)) byNo.set(r.bidNtceNo, r);
+  }
+  return { items: [...byNo.values()].map(normalize), total: first.total, truncated: first.total > MAX_PAGES * ROWS };
+}
+
+async function load() {
+  const btn = $("#refresh");
+  btn.disabled = true; $("#loading").hidden = false;
+  const days = Number($("#days").value);
+  try {
+    const data = await fetchBids(days);
+    state.items = data.items;
+    $("#sub").textContent = `${new Date().toLocaleString("ko-KR", { dateStyle: "medium", timeStyle: "short" })} 기준 · 최근 ${days}일 용역 공고 ${data.items.length.toLocaleString()}건 실시간 조회${data.truncated ? " (일부만 표시)" : ""}`;
+    render();
+    store.set("g2b.seen", [...new Set([...state.items.map(i => i.id), ...state.seen])].slice(0, 6000));
+  } catch (e) {
+    $("#list").innerHTML = `<div class="err">공고를 불러오지 못했습니다.\n${esc(e.message)}\n\n인증키를 막 발급받았다면 1시간쯤 뒤에 다시 시도해 보세요.</div>`;
+    $("#sub").textContent = "불러오기 실패";
+  } finally {
+    btn.disabled = false; $("#loading").hidden = true;
+  }
+}
+
+function visible() {
+  const q = $("#q").value.trim().toLowerCase();
+  const [lo, hi] = ($("#amt").value || "-").split("-").map(v => v === "" ? null : Number(v) * 1e8);
+  const now = Date.now();
+  const showPast = $("#past").checked, showHid = $("#hid").checked;
+  let list = state.items.filter(it => {
+    if (state.g === "관심") { if (!state.fav.has(it.id)) return false; }
+    else if (state.g === "적합" && it.fit.grade !== "적합") return false;
+    else if (state.g === "검토" && it.fit.grade === "기타") return false;
+    if (!showHid && state.hide.has(it.id) && state.g !== "관심") return false;
+    if (!showPast && it.close && it.close.getTime() < now) return false;
+    if (lo !== null && it.budget < lo) return false;
+    if (hi !== null && (!it.budget || it.budget >= hi)) return false;
+    if (q && !`${it.name} ${it.org} ${it.demand}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  const s = $("#sort").value;
+  const far = 8.64e15;
+  list.sort((a, b) =>
+    s === "fit" ? (rank[a.fit.grade] - rank[b.fit.grade]) || (b.fit.points - a.fit.points)
+    : s === "posted" ? (b.posted?.getTime() || 0) - (a.posted?.getTime() || 0)
+    : s === "amt" ? b.budget - a.budget
+    : (a.close?.getTime() || far) - (b.close?.getTime() || far));
+  return list;
+}
+
+function dday(d) {
+  if (!d) return ["마감일 미기재", ""];
+  const ms = d.getTime() - Date.now();
+  if (ms < 0) return ["마감", ""];
+  const h = ms / 3.6e6;
+  if (h < 24) return [`${Math.max(1, Math.floor(h))}시간 남음`, "hot"];
+  const days = Math.ceil(h / 24);
+  return [`D-${days}`, days <= 3 ? "soon" : ""];
+}
+
+function render() {
+  const now = Date.now();
+  const live = state.items.filter(i => !i.close || i.close.getTime() >= now);
+  $("#sFit").textContent = live.filter(i => i.fit.grade === "적합").length;
+  $("#sNew").textContent = state.firstVisit ? "첫 방문" : state.items.filter(i => !state.seen.has(i.id) && i.fit.grade !== "기타").length;
+  $("#sSoon").textContent = live.filter(i => i.fit.grade !== "기타" && i.close && i.close.getTime() - now < 3 * 864e5).length;
+  $("#sAll").textContent = state.items.length.toLocaleString();
+
+  const list = visible();
+  $("#count").textContent = `${list.length.toLocaleString()}건 표시`;
+  if (!list.length) {
+    $("#list").innerHTML = `<div class="empty">조건에 맞는 공고가 없습니다. 탭을 "적합+검토"나 "전체"로 바꾸거나 기간을 늘려 보세요.</div>`;
+    return;
+  }
+  $("#list").innerHTML = list.slice(0, 400).map(it => {
+    const [dd, cls] = dday(it.close);
+    const isNew = !state.firstVisit && !state.seen.has(it.id);
+    const fav = state.fav.has(it.id), hid = state.hide.has(it.id);
+    const past = it.close && it.close.getTime() < now;
+    const tags = [
+      `<span class="g ${esc(it.fit.grade)}">${esc(it.fit.grade)}</span>`,
+      ...it.fit.keywords.slice(0, 5).map(k => `<span class="tag">${esc(k.trim())}</span>`),
+      ...it.fit.notes.map(n => `<span class="tag">${esc(n)}</span>`),
+      it.method && `<span class="tag">${esc(it.method)}</span>`,
+      it.kind && it.kind !== "등록공고" && `<span class="tag">${esc(it.kind)}</span>`
+    ].filter(Boolean).join("");
+    const title = it.url ? `<a class="ttl" href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.name)}</a>` : `<span class="ttl">${esc(it.name)}</span>`;
+    return `<article class="row${fav ? " fav" : ""}${past ? " past" : ""}" data-id="${esc(it.id)}">
+      <div>
+        <div>${isNew ? '<span class="new">NEW</span>' : ""}${title}</div>
+        <div class="org">${esc(it.org)}${it.demand && it.demand !== it.org ? ` · 수요기관 ${esc(it.demand)}` : ""} · 공고 ${esc(it.no)}-${esc(it.ord)}</div>
+        <div class="tags">${tags}</div>
+      </div>
+      <div class="side">
+        <div class="amt">${won(it.budget)}</div>
+        <div><span class="dd ${cls}">${dd}</span> <span class="small">마감 ${fmtD(it.close)}</span></div>
+        <div class="small">공고 ${fmtD(it.posted)}</div>
+        <div class="acts">
+          <button type="button" data-act="fav" aria-pressed="${fav}" title="관심 공고">${fav ? "★" : "☆"}</button>
+          <button type="button" data-act="hide" aria-pressed="${hid}" title="목록에서 제외">${hid ? "제외됨" : "제외"}</button>
+        </div>
+      </div>
+    </article>`;
+  }).join("") + (list.length > 400 ? `<div class="empty">상위 400건만 표시했습니다. 검색어나 필터로 좁혀 보세요.</div>` : "");
+}
+
+$("#list").addEventListener("click", e => {
+  const b = e.target.closest("button[data-act]"); if (!b) return;
+  const id = b.closest(".row").dataset.id;
+  const set = b.dataset.act === "fav" ? state.fav : state.hide;
+  set.has(id) ? set.delete(id) : set.add(id);
+  store.set("g2b.fav", [...state.fav]); store.set("g2b.hide", [...state.hide]);
+  render();
+});
+document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => setTab(b.dataset.g)));
+["#q", "#amt", "#sort", "#past", "#hid"].forEach(s => $(s).addEventListener("input", () => {
+  if (s === "#amt") store.set("g2b.amt", $("#amt").value);
+  if (s === "#sort") store.set("g2b.sort", $("#sort").value);
+  render();
+}));
+$("#days").addEventListener("change", () => { store.set("g2b.days", $("#days").value); load(); });
+$("#refresh").addEventListener("click", () => load());
+$("#copy").addEventListener("click", async () => {
+  const rows = visible().map(it => [it.fit.grade, it.name, it.org, it.demand, it.budget || "", it.postedAt, it.closeAt, `${it.no}-${it.ord}`, it.url].join("\t"));
+  const text = ["적합도\t공고명\t공고기관\t수요기관\t예산(원)\t공고일시\t마감일시\t공고번호\t링크", ...rows].join("\n");
+  try { await navigator.clipboard.writeText(text); $("#copy").textContent = `${rows.length}건 복사됨`; }
+  catch { $("#copy").textContent = "복사 실패 (브라우저가 막음)"; }
+  setTimeout(() => $("#copy").textContent = "보이는 목록 복사 (시트에 붙여넣기용)", 2500);
+});
+setTab(state.g);
+load();
+}
+</script>
+</body>
+</html>
