@@ -19,6 +19,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    environment: github-pages   # 환경(github-pages)에 넣은 Secret도 읽히도록
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -28,8 +29,8 @@ jobs:
         run: pip install cryptography
       - name: 페이지 생성
         env:
-          SITE_ID: ${{ secrets.SITE_ID }}
-          SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
+          SITE_ID: ${{ secrets.SITE_ID || vars.SITE_ID }}
+          SITE_PASSWORD: ${{ secrets.SITE_PASSWORD || vars.SITE_PASSWORD }}
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY || vars.DATA_GO_KR_KEY }}
         run: python build_site.py
       - uses: actions/upload-pages-artifact@v3
