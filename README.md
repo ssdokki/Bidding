@@ -1,27 +1,30 @@
-# 나라장터 투찰알림
+# 나라장터 입찰공고
 
-나라장터 용역 입찰공고를 **페이지를 열 때마다 실시간으로** 불러와, 모바일팩토리가 지원 가능한 SI(웹·모바일·앱·플랫폼·정보시스템) 사업을 골라 보여 주는 웹페이지입니다. 로그인 없음.
+나라장터 용역 입찰공고를 **페이지를 열 때마다 실시간으로** 불러와, 모바일팩토리가 지원 가능한 SI(웹·모바일·앱·플랫폼·정보시스템) 사업을 골라 보여 주는 웹페이지입니다. 아이디·비밀번호로 로그인해야 볼 수 있습니다.
 투자알람과 같은 방식(GitHub 저장소 → GitHub Actions → GitHub Pages)으로 배포합니다.
 
 | 파일 | 역할 |
 | --- | --- |
 | `site_template.html` | 화면. 적합/검토/전체/관심 탭, 검색, 기간·예산·정렬, NEW·D-day, 관심(★)·제외, 목록 복사 |
 | `settings.json` | 적합도 기준(핵심·일반·제외 키워드, 점수 기준, 대형·소액 기준)과 API 주소 |
-| `build_site.py` | 템플릿 + 설정 + 인증키 → `site/index.html` 생성 (표준 라이브러리만 사용) |
+| `build_site.py` | 템플릿 + 설정 + 인증키 → 아이디·비밀번호로 암호화 → `site/index.html` 생성 |
 | `.github/workflows/site.yml` | 저장할 때마다 자동으로 GitHub Pages에 배포 |
 
 공고는 빌드 때가 아니라 **접속할 때 브라우저가 공공데이터포털(조달청 나라장터 입찰공고정보서비스)을 직접 호출**해서 받습니다. 관심·제외·NEW 기록은 각 브라우저에만 저장됩니다.
 
 ## 처음 설치
 1. **인증키 받기**: https://www.data.go.kr → "조달청_나라장터 입찰공고정보서비스" → 활용신청 → 마이페이지에서 **일반 인증키(Decoding)** 복사. (발급 직후 최대 1시간 정도 안 될 수 있음, 개발계정 하루 1,000회)
-2. **인증키 등록**: 저장소 Settings → Secrets and variables → Actions → New repository secret → 이름 `DATA_GO_KR_KEY`, 값 = 인증키
+2. **Secret 3개 등록**: 저장소 Settings → Secrets and variables → Actions → Repository secrets → New repository secret
+   - `DATA_GO_KR_KEY` = 인증키
+   - `SITE_ID` = 로그인 아이디
+   - `SITE_PASSWORD` = 로그인 비밀번호
 3. **Pages 켜기**: Settings → Pages → Source: **GitHub Actions**
-4. **배포**: Actions → 사이트 배포 → Run workflow. 끝나면 `https://ssdokki.github.io/Bidding/` 로 접속
+4. **배포**: Actions → 사이트 배포 → Run workflow. 끝나면 `https://ssdokki.github.io/Bidding/` 로 접속 → 아이디·비밀번호 입력 ("이 기기에서 로그인 유지"를 체크하면 다음부터 바로 열림)
 
 ## 사용
 - 페이지를 열면 최근 7일(1·3일 선택 가능) 용역 공고를 받아 적합도 순으로 보여 줍니다. 공고명을 누르면 나라장터 원문이 열립니다.
 - 적합도 기준 바꾸기: `settings.json` 수정 → 저장하면 자동 재배포
-- 인증키 바꾸기: Secret `DATA_GO_KR_KEY` 수정 → Run workflow
+- 인증키·아이디·비밀번호 바꾸기: 해당 Secret 수정 → Actions → Run workflow
 
 ## 적합도 계산
 - 공고명에 핵심 키워드 +3점, 일반 키워드 +1점(최대 3점), 제외 키워드 -6점
@@ -29,5 +32,5 @@
 - **적합**: 핵심 키워드가 있고 4점 이상 / **검토**: 2점 이상 / 나머지 **기타**
 - 업종·지역 제한, 참가자격은 공고 원문에서 꼭 확인하세요.
 
-## 주의
-인증 없는 공개 페이지라 인증키가 페이지 소스에 들어갑니다. 무료 공공데이터 키이고 호출 한도만 있지만, 한도 초과가 걱정되면 키를 다시 발급받아 Secret만 바꾸면 됩니다.
+## 보안
+인증키와 설정은 아이디·비밀번호로 AES-GCM 암호화되어 페이지에 들어가므로, 로그인하지 않으면 키를 꺼낼 수 없어 남이 API 호출량을 쓸 수 없습니다. 비밀번호는 충분히 길게(10자 이상) 정해 주세요.

@@ -24,8 +24,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: 패키지 설치
+        run: pip install cryptography
       - name: 페이지 생성
         env:
+          SITE_ID: ${{ secrets.SITE_ID }}
+          SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY || vars.DATA_GO_KR_KEY }}
         run: python build_site.py
       - uses: actions/upload-pages-artifact@v3

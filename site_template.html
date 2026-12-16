@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>나라장터 투찰알림</title>
+<title>나라장터 입찰공고</title>
 <meta name="robots" content="noindex">
 <meta name="description" content="나라장터 용역 입찰공고를 방문할 때마다 실시간으로 불러와 모바일팩토리가 지원 가능한 SI 사업을 골라 보여주는 사이트">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -16,6 +16,7 @@
   --blue:#1d2bd8;--blue2:light-dark(#1d2bd8,#7c86ff);--band:light-dark(#1d2bd8,#151a6e);
   --ok:light-dark(#0b7a43,#4fd18b);--warn:light-dark(#b45309,#f5a524);--hot:light-dark(#c8102e,#ff6b7f)}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
 a{color:inherit}
 button,select,input{font:inherit;font-size:16px;color:inherit}
@@ -75,19 +76,37 @@ main{padding:18px 0 40px}
 .load i{display:block;height:100%;width:30%;background:var(--blue);animation:mv 1.1s infinite ease-in-out}
 @keyframes mv{from{transform:translateX(-100%)}to{transform:translateX(340%)}}
 @media(prefers-reduced-motion:reduce){.load i{animation:none;width:100%}}
+#gate{position:fixed;inset:0;z-index:20;background:var(--band);display:grid;place-items:center;padding:20px}
+#gate form{background:var(--card);color:var(--ink);border-radius:18px;padding:28px 24px;width:min(380px,100%);display:grid;gap:12px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+#gate h2{font:700 28px/1.1 "Noto Serif KR",serif;margin:0 0 6px}
+#gate input[type=text],#gate input[type=password]{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;min-height:44px}
+#gate label.chk{display:flex;gap:8px;align-items:center;font-size:15px;color:var(--soft)}
+#gate button{background:var(--blue);color:#fff;border:0;border-radius:10px;min-height:46px;font-weight:700;cursor:pointer}
+#gate .msg{color:var(--hot);font-size:14px;min-height:1.2em;margin:0}
+#logout{background:none;color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:999px;padding:8px 16px;min-height:44px;cursor:pointer}
 footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--soft);font-size:14px}
 footer details{margin-top:8px}
 </style>
 </head>
 <body>
+<div id="gate">
+  <form id="login" autocomplete="on">
+    <h2>나라장터 입찰공고</h2>
+    <input id="uid" type="text" name="username" placeholder="아이디" autocomplete="username" required>
+    <input id="pw" type="password" name="password" placeholder="비밀번호" autocomplete="current-password" required>
+    <label class="chk"><input type="checkbox" id="remember"> 이 기기에서 로그인 유지</label>
+    <button type="submit" id="go">로그인</button>
+    <p class="msg" id="msg"></p>
+  </form>
+</div>
 <header>
   <div class="wrap">
     <div class="top">
       <div>
-        <h1>나라장터 투찰알림</h1>
+        <h1>나라장터 입찰공고</h1>
         <p class="sub" id="sub">나라장터 용역 공고를 불러오는 중입니다…</p>
       </div>
-      <button id="refresh" type="button">지금 새로고침</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="refresh" type="button">지금 새로고침</button><button id="logout" type="button">로그아웃</button></div>
     </div>
     <div class="stats">
       <div class="stat"><b id="sFit">–</b><span>지원 적합 공고</span></div>
@@ -179,7 +198,8 @@ function setTab(g) {
 }
 
 // ── 설정(빌드 때 settings.json과 인증키가 들어감) ──
-const CFG = __CONFIG__;
+const ENC = __PAYLOAD__;
+let CFG = null;
 const ROWS = 999, MAX_PAGES = 12;
 let workingUrl = null;
 
@@ -258,6 +278,7 @@ async function fetchBids(days) {
 async function load() {
   const btn = $("#refresh");
   btn.disabled = true; $("#loading").hidden = false;
+  if (!CFG) return;
   const days = Number($("#days").value);
   try {
     const data = await fetchBids(days);
@@ -378,8 +399,48 @@ $("#copy").addEventListener("click", async () => {
   catch { $("#copy").textContent = "복사 실패 (브라우저가 막음)"; }
   setTimeout(() => $("#copy").textContent = "보이는 목록 복사 (시트에 붙여넣기용)", 2500);
 });
-setTab(state.g);
-load();
+// ── 로그인: 아이디·비밀번호로 인증키와 설정을 복호화 ──
+const KEY_LS = "g2b.auth";
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const enc64 = u => btoa(String.fromCharCode(...u));
+async function derive(secret) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), "PBKDF2", false, ["deriveBits"]);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", salt: b64(ENC.salt), iterations: ENC.iter, hash: "SHA-256" }, base, 256));
+}
+async function decryptWith(raw) {
+  const key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(ENC.iv) }, key, b64(ENC.ct));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+// "로그인 유지"는 비밀번호가 아니라 비밀번호에서 만든 키만 이 기기에 저장한다
+function start(cfg) {
+  CFG = cfg;
+  $("#gate").hidden = true;
+  setTab(state.g);
+  load();
+}
+$("#login").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("#go").disabled = true; $("#msg").textContent = "확인 중…";
+  try {
+    const raw = await derive(`${$("#uid").value.trim()}\n${$("#pw").value}`);
+    const cfg = await decryptWith(raw);
+    try { $("#remember").checked ? localStorage.setItem(KEY_LS, enc64(raw)) : localStorage.removeItem(KEY_LS); } catch {}
+    $("#msg").textContent = "";
+    start(cfg);
+  } catch { $("#msg").textContent = "아이디 또는 비밀번호가 맞지 않습니다."; }
+  finally { $("#go").disabled = false; }
+});
+$("#logout").addEventListener("click", () => {
+  try { localStorage.removeItem(KEY_LS); } catch {}
+  CFG = null; state.items = []; $("#list").innerHTML = ""; $("#pw").value = "";
+  $("#gate").hidden = false;
+});
+(async () => {
+  let saved = null; try { saved = localStorage.getItem(KEY_LS); } catch {}
+  if (saved) { try { $("#remember").checked = true; start(await decryptWith(b64(saved))); return; } catch { try { localStorage.removeItem(KEY_LS); } catch {} } }
+  $("#uid").focus();
+})();
 }
 </script>
 </body>
