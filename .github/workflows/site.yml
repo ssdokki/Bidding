@@ -26,7 +26,7 @@ jobs:
           python-version: "3.12"
       - name: 페이지 생성
         env:
-          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY || vars.DATA_GO_KR_KEY }}
         run: python build_site.py
       - uses: actions/upload-pages-artifact@v3
         with:
