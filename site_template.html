@@ -210,6 +210,7 @@ const hits = (t, list) => { t = ` ${t} `; return (list || []).filter(k => t.incl
 
 function score(it) {
   const strong = hits(it.name, CFG["핵심키워드_3점"]);
+  if (it.infoBiz && !strong.length) strong.push("정보화사업");
   const medium = hits(it.name, CFG["일반키워드_1점"]).filter(k => !strong.some(s => s.includes(k)));
   const excluded = hits(it.name, CFG["제외키워드_감점6"]);
   let points = strong.length * 3 + Math.min(medium.length, 3);
@@ -229,7 +230,7 @@ function normalize(r) {
     id: `${r.bidNtceNo}-${r.bidNtceOrd || "00"}`, no: r.bidNtceNo, ord: r.bidNtceOrd || "00",
     name: r.bidNtceNm || "", org: r.ntceInsttNm || "", demand: r.dminsttNm || "",
     postedAt: r.bidNtceDt || "", closeAt: r.bidClseDt || "", budget,
-    kind: r.ntceKindNm || "", method: r.cntrctCnclsMthdNm || "", url
+    kind: r.ntceKindNm || "", method: r.cntrctCnclsMthdNm || "", infoBiz: r.infoBizYn === "Y", url
   };
   return { ...it, fit: score(it), close: kst(it.closeAt), posted: kst(it.postedAt) };
 }
@@ -246,7 +247,7 @@ async function callApi(base, params) {
       : (text.match(/<returnAuthMsg>([^<]*)/) || text.match(/<resultMsg>([^<]*)/) || [])[1] || `HTTP ${res.status}`;
     throw new Error(msg);
   }
-  const r = data.response || data;
+  const r = data.response || Object.values(data)[0] || {};
   if (r.header?.resultCode && r.header.resultCode !== "00") throw new Error(`${r.header.resultMsg} (코드 ${r.header.resultCode})`);
   let items = r.body?.items || [];
   if (!Array.isArray(items)) items = items.item ? [].concat(items.item) : [];
@@ -254,7 +255,7 @@ async function callApi(base, params) {
 }
 
 async function fetchBids(days) {
-  const end = new Date(), start = new Date(end.getTime() - days * 864e5);
+  const end = new Date(), start = new Date(end.getTime() - days * 864e5 + 6e4); // API 조회기간은 7일 미만
   const base = { inqryDiv: "1", inqryBgnDt: ymdhm(start), inqryEndDt: ymdhm(end), numOfRows: String(ROWS) };
   let first = null, url = null; const tried = [];
   for (const u of workingUrl ? [workingUrl] : CFG["서버주소후보"]) {

@@ -1,9 +1,8 @@
 {
   "_설명": "적합도 기준과 조회 설정. 수정해서 저장(커밋)하면 자동으로 다시 배포됩니다.",
   "서버주소후보": [
-    "https://apis.data.go.kr/1230000/ad/BidPublicInfoService/getBidPblancListInfoServc",
-    "https://apis.data.go.kr/1230000/ad/BidPublicInfoService/getBidPblancListInfoServc02",
-    "https://apis.data.go.kr/1230000/ad/BidPublicInfoService/getBidPblancListInfoServc01"
+    "https://apis.data.go.kr/1230000/ad/BidPublicInfoService02/getBidPblancListInfoServc02",
+    "https://apis.data.go.kr/1230000/ad/BidPublicInfoService/getBidPblancListInfoServc"
   ],
   "핵심키워드_3점": [
     "정보시스템",
