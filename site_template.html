@@ -255,25 +255,38 @@ async function callApi(base, params) {
 }
 
 async function fetchBids(days) {
-  const end = new Date(), start = new Date(end.getTime() - days * 864e5 + 6e4); // API 조회기간은 7일 미만
-  const base = { inqryDiv: "1", inqryBgnDt: ymdhm(start), inqryEndDt: ymdhm(end), numOfRows: String(ROWS) };
-  let first = null, url = null; const tried = [];
-  for (const u of workingUrl ? [workingUrl] : CFG["서버주소후보"]) {
-    try { first = await callApi(u, { ...base, pageNo: "1" }); url = u; break; }
-    catch (e) { tried.push(`${u.split("/").slice(-2).join("/")}: ${e.message}`); }
+  // API는 조회기간이 7일을 넘으면 거절하므로 하루 단위로 나눠 동시에 조회
+  const end = new Date();
+  const wins = Array.from({ length: days }, (_, i) => {
+    const to = new Date(end.getTime() - i * 864e5), from = new Date(to.getTime() - 864e5 + 6e4);
+    return { inqryDiv: "1", inqryBgnDt: ymdhm(from), inqryEndDt: ymdhm(to), numOfRows: String(ROWS) };
+  });
+  let url = workingUrl; const tried = [];
+  if (!url) {
+    for (const u of CFG["서버주소후보"]) {
+      try { await callApi(u, { ...wins[0], numOfRows: "1", pageNo: "1" }); url = u; break; }
+      catch (e) { tried.push(`${u.split("/").slice(-2).join("/")}: ${e.message}`); }
+    }
+    if (!url) throw new Error(tried.join("\n"));
+    workingUrl = url;
   }
-  if (!url) throw new Error(tried.join("\n"));
-  workingUrl = url;
-  const pages = Math.min(MAX_PAGES, Math.ceil(first.total / ROWS));
-  const rest = await Promise.all(Array.from({ length: Math.max(0, pages - 1) },
-    (_, i) => callApi(url, { ...base, pageNo: String(i + 2) }).then(r => r.items).catch(() => [])));
+  let total = 0, truncated = false;
+  const chunks = await Promise.all(wins.map(async w => {
+    const first = await callApi(url, { ...w, pageNo: "1" });
+    total += first.total;
+    const pages = Math.min(MAX_PAGES, Math.ceil(first.total / ROWS));
+    if (first.total > MAX_PAGES * ROWS) truncated = true;
+    const rest = await Promise.all(Array.from({ length: Math.max(0, pages - 1) },
+      (_, i) => callApi(url, { ...w, pageNo: String(i + 2) }).then(r => r.items).catch(() => [])));
+    return first.items.concat(...rest);
+  }));
   const byNo = new Map();
-  for (const r of first.items.concat(...rest)) {
+  for (const r of chunks.flat()) {
     if (!r?.bidNtceNo) continue;
     const p = byNo.get(r.bidNtceNo);
     if (!p || String(r.bidNtceOrd) > String(p.bidNtceOrd)) byNo.set(r.bidNtceNo, r);
   }
-  return { items: [...byNo.values()].map(normalize), total: first.total, truncated: first.total > MAX_PAGES * ROWS };
+  return { items: [...byNo.values()].map(normalize), total, truncated };
 }
 
 async function load() {
